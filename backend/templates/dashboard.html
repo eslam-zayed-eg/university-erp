@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>University ERP</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9; --surface: #ffffff; --text: #18212f; --muted: #6b7686;
+      --border: #e6e9f0; --primary: #4f46e5; --sidebar: #111827;
+      --green: #10b981; --amber: #f59e0b; --red: #ef4444; --blue: #3b82f6; --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    .layout { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar { width: 250px; background: var(--sidebar); color: #cbd5e1; padding: 24px 16px; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 18px; padding: 0 8px 24px; }
+    .brand .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--primary), var(--purple)); display: grid; place-items: center; font-size: 20px; }
+    .nav-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #64748b; margin: 18px 8px 8px; }
+    .nav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 2px; border-radius: 10px; color: #cbd5e1; text-decoration: none; font-size: 14px; }
+    .nav a:hover { background: #1f2937; color: #fff; }
+    .nav a.active { background: var(--primary); color: #fff; }
+
+    /* Main */
+    .main { flex: 1; padding: 28px 32px; min-width: 0; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; flex-wrap: wrap; gap: 12px; }
+    .topbar h1 { margin: 0; font-size: 26px; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .user { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; }
+
+    /* KPI cards */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 22px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; align-items: center; gap: 14px; transition: transform .15s, box-shadow .15s; }
+    .kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(17, 24, 39, .08); }
+    .icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex-shrink: 0; }
+    .kpi .label { font-size: 13px; color: var(--muted); }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 2px; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .c-blue { background: #e0ecff; } .c-green { background: #d9f7ec; } .c-amber { background: #fdf0d2; }
+    .c-purple { background: #ece5ff; } .c-red { background: #fde1e1; } .c-indigo { background: #e3e2ff; }
+
+    /* Panels */
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 16px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .panel h2 { margin: 0 0 16px; font-size: 16px; }
+    .chart-box { position: relative; height: 260px; }
+    .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 70px 0; }
+
+    /* Progress */
+    .progress { height: 10px; background: #eef0f5; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), var(--green)); border-radius: 999px; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 0 8px 10px; }
+    td { padding: 12px 8px; border-top: 1px solid var(--border); }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge.paid, .badge.accepted { background: #d9f7ec; color: #047857; }
+    .badge.unpaid, .badge.rejected { background: #fde1e1; color: #b91c1c; }
+    .badge.partial, .badge.pending { background: #fdf0d2; color: #b45309; }
+
+    @media (max-width: 1000px) {
+      .sidebar { display: none; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">🎓</div> University ERP</div>
+        <nav class="nav">
+      <div class="nav-title">Overview</div>
+      <a href="/" class="active">📊 Dashboard</a>
+
+            {% if perms.admissions.view_applicant or perms.admissions.view_application %}
+      <div class="nav-title">Admissions</div>
+      {% if perms.admissions.view_applicant %}<a href="{% url 'admin:admissions_applicant_changelist' %}">📝 Applicants</a>{% endif %}
+      {% if perms.admissions.view_application %}<a href="{% url 'admin:admissions_application_changelist' %}">📨 Applications</a>{% endif %}
+      {% endif %}
+            {% if perms.academics.view_student or perms.academics.view_course or perms.academics.view_registration %}
+      <div class="nav-title">Academics</div>
+      {% if perms.academics.view_student %}<a href="{% url 'admin:academics_student_changelist' %}">🎒 Students</a>{% endif %}
+      {% if perms.academics.view_course %}<a href="{% url 'admin:academics_course_changelist' %}">📚 Courses</a>{% endif %}
+      {% if perms.academics.view_registration %}<a href="{% url 'admin:academics_registration_changelist' %}">🗂️ Registrations</a>{% endif %}
+      {% endif %}
+
+      {% if perms.finance.view_invoice or perms.finance.view_payment or perms.finance.view_salary %}
+      <div class="nav-title">Finance</div>
+      {% if perms.finance.view_invoice %}<a href="{% url 'admin:finance_invoice_changelist' %}">🧾 Invoices</a>{% endif %}
+      {% if perms.finance.view_payment %}<a href="{% url 'admin:finance_payment_changelist' %}">💳 Payments</a>{% endif %}
+      {% if perms.finance.view_salary %}<a href="{% url 'admin:finance_salary_changelist' %}">💰 Salaries</a>{% endif %}
+      {% endif %}
+
+            {% if perms.hr.view_employee or perms.hr.view_leave %}
+      <div class="nav-title">HR</div>
+      {% if perms.hr.view_employee %}<a href="{% url 'admin:hr_employee_changelist' %}">👥 Employees</a>{% endif %}
+      {% if perms.hr.view_leave %}<a href="{% url 'admin:hr_leave_changelist' %}">🌴 Leaves</a>{% endif %}
+      {% endif %}
+
+      <div class="nav-title">System</div>
+      <a href="{% url 'admin:index' %}">⚙️ Admin Panel</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Dashboard</h1>
+        <p>Live overview of admissions, academics, finance and HR</p>
+      </div>
+            <div class="user">
+        <div class="avatar">{{ request.user.username|slice:":1"|upper }}</div>
+        <span>{{ request.user.username }}</span>
+        <form method="post" action="{% url 'logout' %}" style="margin:0 0 0 8px">
+          {% csrf_token %}
+          <button type="submit" style="border:0;background:none;color:#4f46e5;cursor:pointer;font-size:14px">Logout</button>
+        </form>
+      </div>
+    </div>
+
+        <section class="kpis">
+      {% if can.admissions %}
+      <div class="kpi"><div class="icon c-blue">📝</div><div><div class="label">Applicants</div><div class="value">{{ applicants }}</div><div class="sub">{{ pending_applications }} pending</div></div></div>
+      {% endif %}
+      {% if can.academics %}
+      <div class="kpi"><div class="icon c-green">🎒</div><div><div class="label">Active Students</div><div class="value">{{ students }}</div><div class="sub">{{ registrations }} registrations</div></div></div>
+      <div class="kpi"><div class="icon c-purple">📚</div><div><div class="label">Courses</div><div class="value">{{ courses }}</div></div></div>
+      {% endif %}
+      {% if can.hr %}
+      <div class="kpi"><div class="icon c-indigo">👥</div><div><div class="label">Employees</div><div class="value">{{ employees }}</div><div class="sub">{{ faculty }} faculty</div></div></div>
+      {% endif %}
+      {% if can.payments %}
+      <div class="kpi"><div class="icon c-green">💵</div><div><div class="label">Revenue</div><div class="value">{{ revenue|floatformat:"0g" }}</div><div class="sub">EGP collected</div></div></div>
+      {% endif %}
+      {% if can.salaries %}
+      <div class="kpi"><div class="icon c-amber">💰</div><div><div class="label">Payroll</div><div class="value">{{ payroll|floatformat:"0g" }}</div><div class="sub">EGP net salaries</div></div></div>
+      {% endif %}
+      {% if can.invoices %}
+      <div class="kpi"><div class="icon c-red">⏳</div><div><div class="label">Unpaid Invoices</div><div class="value">{{ unpaid_invoices }}</div></div></div>
+      {% endif %}
+      {% if can.payments %}
+      <div class="kpi">
+        <div class="icon c-blue">📈</div>
+        <div style="flex:1">
+          <div class="label">Collection Rate</div>
+          <div class="value">{{ collection_rate }}%</div>
+          <div class="progress"><span style="width: {{ collection_rate }}%"></span></div>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+        {% if can.payments or can.invoices %}
+    <section class="grid-2">
+      {% if can.payments %}
+      <div class="panel">
+        <h2>Revenue by Month</h2>
+        <div class="chart-box"><canvas id="revenueChart"></canvas></div>
+      </div>
+      {% endif %}
+      {% if can.invoices %}
+      <div class="panel">
+        <h2>Invoice Status</h2>
+        <div class="chart-box"><canvas id="invoiceChart"></canvas></div>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if can.academics or can.admissions %}
+    <section class="grid-3">
+      {% if can.academics %}
+      <div class="panel">
+        <h2>Students per Program</h2>
+        <div class="chart-box"><canvas id="programChart"></canvas></div>
+      </div>
+      {% endif %}
+      {% if can.admissions %}
+      <div class="panel">
+        <h2>Applications by Decision</h2>
+        <div class="chart-box"><canvas id="applicationChart"></canvas></div>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="grid-3">
+      {% if can.invoices %}
+      <div class="panel">
+        <h2>Recent Invoices</h2>
+        <table>
+          <tr><th>#</th><th>Student</th><th>Amount</th><th>Status</th></tr>
+          {% for inv in recent_invoices %}
+          <tr>
+            <td>{{ inv.id }}</td>
+            <td>{{ inv.student.applicant.full_name }}</td>
+            <td>{{ inv.amount|floatformat:"0g" }}</td>
+            <td><span class="badge {{ inv.status|lower }}">{{ inv.get_status_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4">No invoices yet.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+      {% if can.admissions %}
+      <div class="panel">
+        <h2>Recent Applications</h2>
+        <table>
+          <tr><th>Applicant</th><th>Program</th><th>Decision</th></tr>
+          {% for app in recent_applications %}
+          <tr>
+            <td>{{ app.applicant.full_name }}</td>
+            <td>{{ app.program.name }}</td>
+            <td><span class="badge {{ app.decision|lower }}">{{ app.get_decision_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3">No applications yet.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+    </section>
+  </main>
+</div>
+
+{{ chart_data|json_script:"chart-data" }}
+<script>
+  const data = JSON.parse(document.getElementById('chart-data').textContent);
+  const palette = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'];
+  Chart.defaults.font.family = '"Segoe UI", system-ui, Arial, sans-serif';
+  Chart.defaults.color = '#6b7686';
+
+  function showEmpty(id) {
+    const box = document.getElementById(id).parentElement;
+    box.innerHTML = '<div class="empty">No data yet</div>';
+  }
+
+  function build(id, type, set, extra) {
+    if (!set.values.length) { showEmpty(id); return; }
+    new Chart(document.getElementById(id), {
+      type: type,
+      data: {
+        labels: set.labels,
+        datasets: [Object.assign({ data: set.values, backgroundColor: palette, borderWidth: 0 }, extra || {})]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: type === 'doughnut', position: 'bottom' } },
+        scales: type === 'doughnut' ? {} : {
+          y: { beginAtZero: true, grid: { color: '#eef0f5' }, ticks: { precision: 0 } },
+          x: { grid: { display: false } }
+        },
+        cutout: type === 'doughnut' ? '65%' : undefined
+      }
+    });
+  }
+
+   if (data.revenue) build('revenueChart', 'bar', data.revenue, { backgroundColor: '#4f46e5', borderRadius: 8 });
+  if (data.invoices) build('invoiceChart', 'doughnut', data.invoices);
+  if (data.programs) build('programChart', 'bar', data.programs, { backgroundColor: '#10b981', borderRadius: 8 });
+  if (data.applications) build('applicationChart', 'doughnut', data.applications);
+</script>
+</body>
+</html>
